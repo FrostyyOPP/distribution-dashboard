@@ -1804,6 +1804,15 @@ export function readCourseraIbmCourses() {
   const thisMonth = nowIso().slice(0, 7);
   const prev = new Date(); prev.setUTCDate(1); prev.setUTCMonth(prev.getUTCMonth() - 1);
   const lastMonth = prev.toISOString().slice(0, 7);
+  // Enrolled at the start of this month, as read on the 1st or 2nd (the IBM monthly job's
+  // snapshot). Coursera's monthly chart adds the new month's point days late, so early in a
+  // month "total − this month's chart point" has nothing to subtract; this fills that gap.
+  let monthStart = new Map();
+  try {
+    monthStart = new Map(db.prepare(`SELECT slug, enrollments FROM ibm_coursera_monthly
+      WHERE kind = 'course' AND month = ? AND snapshot_date <= ? AND enrollments IS NOT NULL`)
+      .all(thisMonth, `${thisMonth}-02`).map((r) => [r.slug, r.enrollments]));
+  } catch {}
   const byMonth = {};
   const courses = base.map((b) => {
     const r = bySlug.get(b.slug) || {};
@@ -1815,7 +1824,9 @@ export function readCourseraIbmCourses() {
       t.enrollments += m.enrollments || 0; t.completions += m.completions || 0; t.visitors += m.visitors || 0;
     }
     const enrollments = s?.enrollments ?? r.enrollments ?? null, completions = s?.completions ?? r.completions ?? null;
-    const enrolledThisMonth = monthly.find((m) => m.month === thisMonth)?.enrollments ?? null;
+    const chartThisMonth = monthly.find((m) => m.month === thisMonth)?.enrollments ?? null;
+    const atStart = monthStart.get(b.slug) ?? null;
+    const enrolledThisMonth = chartThisMonth ?? (enrollments != null && atStart != null ? Math.max(0, enrollments - atStart) : null);
     return {
       id: b.slug, slug: b.slug, name: (s?.course_name || b.name || r.name || '').trim(), listTitle: r.list_title ?? null, inList: !!r.list_title,
       // Course Owner (user, 2026-11-25): the courses on our IBM list are built by Starweaver; the certificates' other courses are IBM's own
