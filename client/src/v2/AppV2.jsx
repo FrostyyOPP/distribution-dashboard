@@ -188,7 +188,7 @@ export default function AppV2() {
             /* key by platform — both tabs render CourseraView, and without a
                distinct key React reuses the instance and carries the search
                term and sort over to the other catalog. */
-            platform === 'coursera' ? <CourseraView key="coursera" rows={coursera} quarters={courseraQuarters} reviewsBySlug={courseraReviews} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
+            platform === 'coursera' ? <CourseraView key="coursera" rows={coursera} showSmeBatch quarters={courseraQuarters} reviewsBySlug={courseraReviews} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'coursera_cin' ? <CourseraView key="coursera_cin" rows={courseraCin} label="Coursera CIN" showInstructorCheck={false} showInstructorNames showSmeBatch reviewsBySlug={courseraCinReviews} platform="coursera_cin" isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'coursera_dummies' ? <CourseraView key="coursera_dummies" rows={courseraDummies} label="Courses for Dummies" showInstructorCheck={false} platform="coursera_dummies" isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'futurelearn' ? <FutureLearnView rows={futurelearn} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
@@ -906,8 +906,9 @@ function StatusBadge({ status }) {
 // showInstructorCheck: the ✓/✗ column for the shared instructors@starweaver.com account
 // (Starweaver's own catalogue only). showInstructorNames: the named instructors — on
 // wherever the data has them (Starweaver, and CIN from its public course pages).
-// showSmeBatch: Batch (the Boostr contract, e.g. "Batch 6") — CIN only, from
-// syncCinBoostr.js. CIN's Instructor Names are the Boostr SMEs (server/index.js).
+// showSmeBatch: Batch (the Boostr contract, e.g. "Batch 6", "SWO - Batch 2") — CIN and
+// Coursera tabs, from syncCinBoostr.js. CIN's Instructor Names are the Boostr SMEs
+// (server/index.js); the Coursera tab keeps Coursera's own instructor names.
 function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck = true, showInstructorNames = showInstructorCheck, showSmeBatch = false, reviewsBySlug = {}, platform = 'coursera', isBookmarked, toggleBookmark, quarters = [] }) {
   const [sort, setSort] = useState({ key: 'enrollments', dir: -1 });
   const [q, setQ] = useState('');

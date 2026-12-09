@@ -339,6 +339,16 @@ db.exec(`
     match_method TEXT,
     updated_at TEXT NOT NULL
   );
+  -- The same for Starweaver's own Coursera catalogue (the Coursera tab's Batch column).
+  CREATE TABLE IF NOT EXISTS coursera_sw_boostr (
+    slug TEXT PRIMARY KEY,
+    boostr_id TEXT,
+    boostr_title TEXT,
+    batch TEXT,
+    smes TEXT,
+    match_method TEXT,
+    updated_at TEXT NOT NULL
+  );
 
   CREATE TABLE IF NOT EXISTS coursera_cin_metrics (
     slug TEXT PRIMARY KEY,
@@ -1645,12 +1655,13 @@ export function writeCourseraCinMetrics(courses) {
   applyCourseSummary();
   return result;
 }
-// SME and Boostr batch per CIN course (syncCinBoostr.js, daily). Empty when the
-// table has not been built yet, so the CIN tab simply shows dashes.
-export function readCourseraCinBoostr() {
+// SME and Boostr batch per course (syncCinBoostr.js, daily): coursera_cin_boostr for
+// the CIN tab, coursera_sw_boostr for the Coursera (Starweaver) tab. Empty when the
+// table has not been built yet, so the tab simply shows dashes.
+export function readCourseraCinBoostr(table = 'coursera_cin_boostr') {
   const bySlug = {};
   try {
-    for (const r of db.prepare('SELECT slug, batch, smes FROM coursera_cin_boostr').all()) {
+    for (const r of db.prepare(`SELECT slug, batch, smes FROM ${table}`).all()) {
       let smes = [];
       try { smes = JSON.parse(r.smes || '[]'); } catch { /* keep [] */ }
       bySlug[r.slug] = { batch: r.batch || null, smes };
