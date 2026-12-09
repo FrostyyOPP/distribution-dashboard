@@ -386,7 +386,7 @@ function downloadCsv(filename, headers, rows) {
 }
 
 export function exportCourseraCsv(rows) {
-  const headers = ['Course', 'Domain', 'Enrollments', 'Completions', 'Compl. Rate', 'Rating', 'Instructor', 'Instructor Names', 'Batch'];
+  const headers = ['Course', 'Domain', 'Enrollments', 'Completions', 'Compl. Rate', 'Rating', 'Instructor', 'Instructor Names', 'Batch', 'Boostr Batch', 'SME'];
   const data = rows.map((c) => [
     c.name, c.domain || '', c.enrollments ?? '', c.completions ?? '',
     c.completionRate != null ? (c.completionRate <= 1 ? Math.round(c.completionRate * 100) : Math.round(c.completionRate)) + '%' : '',
@@ -394,6 +394,8 @@ export function exportCourseraCsv(rows) {
     c.hasStarweaverInstructor == null ? '' : (c.hasStarweaverInstructor ? 'Yes' : 'No'),   // not checked for CIN / Dummies
     c.instructorNames?.length ? c.instructorNames.join('; ') : '',
     c.batch || '',   // CIN: 'Batch 2/4/11' for the client's completed-requirements courses
+    c.boostrBatch || '',   // CIN: Boostr contract, e.g. 'Batch 6'
+    c.smes?.length ? c.smes.join('; ') : '',   // CIN: SMEs assigned in Boostr
   ]);
   downloadCsv(`coursera-courses-${new Date().toISOString().slice(0, 10)}.csv`, headers, data);
 }
