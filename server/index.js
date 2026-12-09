@@ -544,7 +544,9 @@ app.get('/api/coursera-cin/metrics', (req, res) => {
     courses: metrics.courses.map((c) => {
       const revInfo = c.slug ? revenueBySlug[c.slug] : null;
       return { ...c, revenue: revInfo?.revenue ?? null, revenueCompletions: revInfo?.completions ?? null,
-        instructorNames: (c.slug && instructorsBySlug[c.slug]) || [] };
+        // One column: the SMEs assigned in Boostr (syncCinBoostr.js), else the names on
+        // Coursera's public course page. Shown as "Instructor Names" — the same people.
+        instructorNames: c.smes?.length ? c.smes : ((c.slug && instructorsBySlug[c.slug]) || []) };
     }),
   });
 });
