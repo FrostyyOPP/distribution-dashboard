@@ -189,7 +189,7 @@ export default function AppV2() {
                distinct key React reuses the instance and carries the search
                term and sort over to the other catalog. */
             platform === 'coursera' ? <CourseraView key="coursera" rows={coursera} quarters={courseraQuarters} reviewsBySlug={courseraReviews} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
-            : platform === 'coursera_cin' ? <CourseraView key="coursera_cin" rows={courseraCin} label="Coursera CIN" showInstructorCheck={false} showInstructorNames reviewsBySlug={courseraCinReviews} platform="coursera_cin" isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
+            : platform === 'coursera_cin' ? <CourseraView key="coursera_cin" rows={courseraCin} label="Coursera CIN" showInstructorCheck={false} showInstructorNames showSmeBatch reviewsBySlug={courseraCinReviews} platform="coursera_cin" isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'coursera_dummies' ? <CourseraView key="coursera_dummies" rows={courseraDummies} label="Courses for Dummies" showInstructorCheck={false} platform="coursera_dummies" isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'futurelearn' ? <FutureLearnView rows={futurelearn} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
             : platform === 'linkedin' ? <LinkedInView data={linkedin} isBookmarked={isBookmarked} toggleBookmark={toggleBookmark} />
@@ -878,7 +878,7 @@ function Courses({ udemy, totalRevenue, onOpen, onRefresh, isBookmarked, toggleB
 }
 
 // ---------------- Coursera (native, full metrics parity) ----------------
-const STR_SORT_KEYS = new Set(['name', 'title', 'domain', 'category', 'status', 'code', 'instructorNames']);
+const STR_SORT_KEYS = new Set(['name', 'title', 'domain', 'category', 'status', 'code', 'instructorNames', 'boostrBatch', 'smes']);
 const STATUS_STYLE = {
   launched: { bg: '#dcfce7', fg: '#10b981', text: 'Launched' },
   draft: { bg: '#fef3c7', fg: '#f59e0b', text: 'Draft' },
@@ -906,7 +906,9 @@ function StatusBadge({ status }) {
 // showInstructorCheck: the ✓/✗ column for the shared instructors@starweaver.com account
 // (Starweaver's own catalogue only). showInstructorNames: the named instructors — on
 // wherever the data has them (Starweaver, and CIN from its public course pages).
-function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck = true, showInstructorNames = showInstructorCheck, reviewsBySlug = {}, platform = 'coursera', isBookmarked, toggleBookmark, quarters = [] }) {
+// showSmeBatch: Batch (the Boostr contract, e.g. "Batch 6") and SME (the SMEs assigned
+// in Boostr) — CIN only, from syncCinBoostr.js.
+function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck = true, showInstructorNames = showInstructorCheck, showSmeBatch = false, reviewsBySlug = {}, platform = 'coursera', isBookmarked, toggleBookmark, quarters = [] }) {
   const [sort, setSort] = useState({ key: 'enrollments', dir: -1 });
   const [q, setQ] = useState('');
   // CIN: the client's Batch 2/4/11 courses are tagged (c.batch). "Hide" removes them
@@ -920,7 +922,7 @@ function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck =
   const f = useColumnFilter('coursera');
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const bySearch = !s ? rows : rows.filter((c) => [c.name, c.domain, c.status, c.batch, ...(c.instructorNames || [])]
+    const bySearch = !s ? rows : rows.filter((c) => [c.name, c.domain, c.status, c.batch, c.boostrBatch, ...(c.smes || []), ...(c.instructorNames || [])]
       .some((v) => String(v || '').toLowerCase().includes(s)));
     return applyFilter(bySearch, f.spec, f.fields);
   }, [rows, q, f.spec, f.fields]);
@@ -928,7 +930,8 @@ function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck =
   // array rather than being a field of its own.
   const val = (c, key) => (/^q\d+$/.test(key) ? c.quarterlyRevenue?.[Number(key.slice(1))] : c[key]);
   const data = useMemo(() => [...filtered].sort((a, b) => {
-    if (STR_SORT_KEYS.has(sort.key)) return sort.dir * String(a[sort.key] || '').localeCompare(String(b[sort.key] || ''));
+    // numeric: "Batch 10" after "Batch 9", not after "Batch 1"
+    if (STR_SORT_KEYS.has(sort.key)) return sort.dir * String(a[sort.key] || '').localeCompare(String(b[sort.key] || ''), undefined, { numeric: true });
     return sort.dir * ((Number(val(a, sort.key)) || 0) - (Number(val(b, sort.key)) || 0));
   }), [filtered, sort]);
   if (!rows.length) return (<><Header crumb={`COURSES · ${label.toUpperCase()}`} title={label} sub="Partner course metrics" /><div className="table-card"><div style={{ padding: 24 }} className="muted">No {label} metrics cached. Reconnect Coursera in Settings, then run the metrics scrape.</div></div></>);
@@ -955,7 +958,7 @@ function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck =
       </div>
       <div className="table-card">
         <div className="table-header">
-          <input className="table-search" placeholder="Search course, domain, status or instructor…" value={q}
+          <input className="table-search" placeholder={showSmeBatch ? 'Search course, domain, status, batch, SME or instructor…' : 'Search course, domain, status or instructor…'} value={q}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} />
           <FilterBuilder {...f} rows={rows} />
           {batchCount > 0 && (
@@ -969,7 +972,7 @@ function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck =
         </div>
         <ActiveFilter f={f} shown={data.length} total={rows.length} />
         <div className="table-scroll"><table>
-        <thead><tr><th className="no-sort"></th>{th('name', 'Course', 'left')}{th('domain', 'Domain', 'left')}{th('status', 'Status', 'center')}{th('enrollments', 'Enrollments')}{th('completions', 'Completions')}{th('completionRate', 'Compl. Rate')}{th('rating', 'Rating')}<th className="no-sort">Reviews</th>{th('revenue', 'Revenue')}{quarters.map((qt, qi) => <th key={qt} style={{ textAlign: 'right' }} onClick={() => setSort((s) => ({ key: `q${qi}`, dir: s.key === `q${qi}` ? -s.dir : -1 }))}>{qt}{sort.key === `q${qi}` ? (sort.dir < 0 ? ' \u2193' : ' \u2191') : ''}</th>)}{showInstructorCheck && <th className="no-sort">Instructor</th>}{showInstructorNames && th('instructorNames', 'Instructor Names', 'left')}</tr></thead>
+        <thead><tr><th className="no-sort"></th>{th('name', 'Course', 'left')}{th('domain', 'Domain', 'left')}{th('status', 'Status', 'center')}{th('enrollments', 'Enrollments')}{th('completions', 'Completions')}{th('completionRate', 'Compl. Rate')}{th('rating', 'Rating')}<th className="no-sort">Reviews</th>{th('revenue', 'Revenue')}{quarters.map((qt, qi) => <th key={qt} style={{ textAlign: 'right' }} onClick={() => setSort((s) => ({ key: `q${qi}`, dir: s.key === `q${qi}` ? -s.dir : -1 }))}>{qt}{sort.key === `q${qi}` ? (sort.dir < 0 ? ' \u2193' : ' \u2191') : ''}</th>)}{showInstructorCheck && <th className="no-sort">Instructor</th>}{showSmeBatch && th('boostrBatch', 'Batch', 'left')}{showSmeBatch && th('smes', 'SME', 'left')}{showInstructorNames && th('instructorNames', 'Instructor Names', 'left')}</tr></thead>
         <tbody>
           {data.map((c, i) => {
             const reviews = (c.slug && reviewsBySlug[c.slug]) || [];
@@ -992,6 +995,8 @@ function CourseraView({ rows: allRows, label = 'Coursera', showInstructorCheck =
                 return <td key={qt} style={{ textAlign: 'right', color: v ? '#374151' : '#9ca3af' }}>{v != null ? usd(v) : '—'}</td>;
               })}
               {showInstructorCheck && <td style={{ textAlign: 'center' }}>{c.hasStarweaverInstructor ? <span title="instructors@starweaver.com is an Instructor" style={{ color: '#10b981' }}>✓</span> : <span title="instructors@starweaver.com not found as Instructor" style={{ color: '#ef4444' }}>✗</span>}</td>}
+              {showSmeBatch && <td style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{c.boostrBatch || <span className="muted">—</span>}</td>}
+              {showSmeBatch && <td style={{ fontSize: 13 }}>{c.smes?.length ? c.smes.join(', ') : <span className="muted">—</span>}</td>}
               {showInstructorNames && <td className="muted" style={{ fontSize: 13 }}>{c.instructorNames?.length ? c.instructorNames.join(', ') : '—'}</td>}
             </tr>
             );

@@ -876,8 +876,10 @@ const EXPORT_TABLES = [
   ['Coursera SW status', 'SELECT * FROM coursera_course_status'],
   ['Coursera SW reviews', 'SELECT * FROM coursera_reviews'],
   ['Coursera CIN metrics', `SELECT m.*, (SELECT group_concat(value, ', ') FROM json_each(i.instructor_names)) AS instructor_names,
-     CASE WHEN m.slug IN (${[...CIN_CLIENT_BATCH_SLUGS].map((s) => `'${s.replace(/'/g, "''")}'`).join(',')}) THEN '${CIN_CLIENT_BATCH_LABEL}' END AS batch
-     FROM coursera_cin_metrics m LEFT JOIN coursera_cin_instructors i ON i.slug = m.slug`],
+     CASE WHEN m.slug IN (${[...CIN_CLIENT_BATCH_SLUGS].map((s) => `'${s.replace(/'/g, "''")}'`).join(',')}) THEN '${CIN_CLIENT_BATCH_LABEL}' END AS batch,
+     b.batch AS boostr_batch, (SELECT group_concat(value, ', ') FROM json_each(b.smes)) AS smes
+     FROM coursera_cin_metrics m LEFT JOIN coursera_cin_instructors i ON i.slug = m.slug
+     LEFT JOIN coursera_cin_boostr b ON b.slug = m.slug`],
   ['Coursera CIN reviews', 'SELECT * FROM coursera_cin_reviews'],
   ['Coursera revenue quarterly', 'SELECT * FROM coursera_revenue_quarterly'],
   ['Coursera instructors', 'SELECT * FROM coursera_instructor_profiles'],

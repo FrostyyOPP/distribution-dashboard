@@ -69,6 +69,9 @@ const STEPS = [
   // Coursera's public API, no login — so it runs even if the Coursera session has
   // expired. Weekly: instructors rarely change.
   ['Coursera CIN instructors', 'scrapeCourseraCinInstructors.js', 'coursera-public', [], { everyDays: 7, table: 'coursera_cin_instructors' }],
+  // SME names and Boostr batch for every CIN course (the CIN tab's SME and Batch columns).
+  // Reads the Mac's Boostr API, no Coursera login — so it runs even if Coursera has expired.
+  ['Coursera CIN SME + batch (Boostr)', 'syncCinBoostr.js', 'boostr'],
   // Slowest step by far (~30-50 min: visits all ~467 CIN course pages
   // individually — this account has no org-wide analytics dashboard access,
   // unlike Starweaver, so there's no fast batch source for its enrollment
