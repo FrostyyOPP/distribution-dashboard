@@ -21,7 +21,7 @@ import {
   readCourseraRevenueQuarterly, readCourseraQuarterTotals,
   readCourseraCourseItems, searchCourseraItems, readCourseraInstructorProfiles,
   readBookmarks, addBookmark, removeBookmark,
-  readCourseraCinCourses, readCourseraCinMetrics, readCourseraCinOverview, readCourseraCinInstructors,
+  readCourseraCinCourses, readCourseraCinMetrics, readCourseraCinBoostr, readCourseraCinOverview, readCourseraCinInstructors,
   readFutureLearnCourses, readLinkedInCourses, readGo1Courses, readGo1Lifetime, readGo1Catalog, readCourseraDummiesCourses, readCourseraIbmCourses, readEngagement,
   readRevenueDashboard, readCourseRevenueAcrossPlatforms,
   readFreshness, readPlatformFreshness, rawQuery,
@@ -459,6 +459,7 @@ app.get('/api/coursera/metrics', (req, res) => {
   const { byName: instructorByName } = readCourseraCourseInstructors();
   const { byName: statusByName } = readCourseraCourseStatus();
   const { bySlug: revenueBySlug } = readCourseraRevenueImport();
+  const boostrBySlug = readCourseraCinBoostr('coursera_sw_boostr');   // Batch column
   // Per-quarter revenue is keyed by slug where the export had one and by course
   // name where it didn't (the historical roll-up has no slug column), so look
   // up both. Only the most recent quarters are sent — the table holds every
@@ -483,6 +484,7 @@ app.get('/api/coursera/metrics', (req, res) => {
         ...c,
         hasStarweaverInstructor: !!info?.hasStarweaverInstructor, instructorNames: info?.instructorNames || [],
         slug, status: statusInfo?.status || null,
+        boostrBatch: (slug && boostrBySlug[slug]?.batch) || null,   // Boostr contract, e.g. "SWO - Batch 2"
         revenue: revInfo?.revenue ?? null, revenueCompletions: revInfo?.completions ?? null,
         quarterlyRevenue,
         quarterlyRevenueTotal: quarterlyRevenue.some((v) => v != null)
